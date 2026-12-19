@@ -699,13 +699,13 @@ end $$;
 
 create function public.teh_lookup_applications(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  name text; digits text;
+  v_name text; v_digits text;
   apps jsonb; waits jsonb;
 begin
-  name := public.teh_clean(p->>'name', 30);
-  digits := public.teh_only_digits(p->>'phone');
-  if name = '' then perform public.teh_fail('이름을 입력해 주세요.', 'VALID'); end if;
-  if length(digits) < 10 then perform public.teh_fail('휴대폰 번호를 입력해 주세요.', 'VALID'); end if;
+  v_name := public.teh_clean(p->>'name', 30);
+  v_digits := public.teh_only_digits(p->>'phone');
+  if v_name = '' then perform public.teh_fail('이름을 입력해 주세요.', 'VALID'); end if;
+  if length(v_digits) < 10 then perform public.teh_fail('휴대폰 번호를 입력해 주세요.', 'VALID'); end if;
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'appNo', a.app_no, 'eventId', a.event_id, 'eventTitle', a.event_title, 'type', a.type,
@@ -713,14 +713,14 @@ begin
     'summary', a.summary, 'createdAt', a.created_at, 'depositDate', a.deposit_date
   ) order by a.created_at desc), '[]'::jsonb) into apps
   from public.teh_apps a
-  where a.applicant_name = name and public.teh_only_digits(a.phone) = digits;
+  where a.applicant_name = v_name and public.teh_only_digits(a.phone) = v_digits;
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'waitNo', w.wait_no, 'eventId', w.event_id, 'eventTitle', w.event_title, 'headcount', w.headcount,
     'memo', w.memo, 'status', w.status, 'createdAt', w.created_at
   ) order by w.created_at desc), '[]'::jsonb) into waits
   from public.teh_waitlist w
-  where w.name = name and public.teh_only_digits(w.phone) = digits;
+  where w.name = v_name and public.teh_only_digits(w.phone) = v_digits;
 
   return jsonb_build_object('applications', apps, 'waitlists', waits);
 end $$;
@@ -1049,7 +1049,7 @@ begin
 end $$;
 
 create function public.teh_create_account(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_id text; v_name text; role text; pw text; salt text; acc public.teh_accounts;
+declare v_id text; v_name text; v_role text; pw text; salt text; acc public.teh_accounts;
 begin
   perform public.teh_require_admin(p->>'token');
   v_id := public.teh_clean(p->>'id', 20);
@@ -1059,64 +1059,64 @@ begin
   if exists (select 1 from public.teh_accounts where id = v_id) then perform public.teh_fail('이미 있는 아이디입니다.', 'VALID'); end if;
   v_name := public.teh_clean(p->>'name', 30);
   if v_name = '' then perform public.teh_fail('이름을 입력해 주세요.', 'VALID'); end if;
-  role := case when p->>'role' = '관리자' then '관리자' else '직원' end;
+  v_role := case when p->>'role' = '관리자' then '관리자' else '직원' end;
   pw := coalesce(p->>'password', '');
   if length(pw) < 6 then perform public.teh_fail('비밀번호는 6자 이상으로 정해 주세요.', 'VALID'); end if;
   salt := public.teh_new_salt();
   insert into public.teh_accounts (id, name, role, salt, hash, active, created_at, last_login)
-  values (v_id, v_name, role, salt, public.teh_hash_password(pw, salt), true, public.teh_now(), '')
+  values (v_id, v_name, v_role, salt, public.teh_hash_password(pw, salt), true, public.teh_now(), '')
   returning * into acc;
   return jsonb_build_object('account', public.teh_account_json(acc));
 end $$;
 
 create function public.teh_update_account(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare acc public.teh_accounts; v_name text; role text; n integer;
+declare acc public.teh_accounts; v_name text; v_role text; n integer;
 begin
   perform public.teh_require_admin(p->>'token');
   select * into acc from public.teh_accounts where id = public.teh_clean(p->>'id', 20);
   if not found then perform public.teh_fail('계정을 찾을 수 없습니다.', 'NOT_FOUND'); end if;
   v_name := public.teh_clean(p->>'name', 30);
   if v_name = '' then perform public.teh_fail('이름을 입력해 주세요.', 'VALID'); end if;
-  role := case when p->>'role' = '관리자' then '관리자' else '직원' end;
-  select count(*) into n from public.teh_accounts where role = '관리자' and active;
-  if acc.role = '관리자' and acc.active and role <> '관리자' and n <= 1 then
+  v_role := case when p->>'role' = '관리자' then '관리자' else '직원' end;
+  select count(*) into n from public.teh_accounts a where a.role = '관리자' and a.active;
+  if acc.role = '관리자' and acc.active and v_role <> '관리자' and n <= 1 then
     perform public.teh_fail('마지막 관리자 계정은 역할을 바꿀 수 없습니다.', 'VALID');
   end if;
-  update public.teh_accounts set name = v_name, role = role where id = acc.id returning * into acc;
+  update public.teh_accounts set name = v_name, role = v_role where id = acc.id returning * into acc;
   return jsonb_build_object('account', public.teh_account_json(acc));
 end $$;
 
 create function public.teh_reset_password(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare acc public.teh_accounts; pw text; salt text;
+declare acc public.teh_accounts; pw text; v_salt text;
 begin
   perform public.teh_require_admin(p->>'token');
   select * into acc from public.teh_accounts where id = public.teh_clean(p->>'id', 20);
   if not found then perform public.teh_fail('계정을 찾을 수 없습니다.', 'NOT_FOUND'); end if;
   pw := coalesce(p->>'newPassword', '');
   if length(pw) < 6 then perform public.teh_fail('비밀번호는 6자 이상으로 정해 주세요.', 'VALID'); end if;
-  salt := public.teh_new_salt();
-  update public.teh_accounts set salt = salt, hash = public.teh_hash_password(pw, salt) where id = acc.id;
+  v_salt := public.teh_new_salt();
+  update public.teh_accounts set salt = v_salt, hash = public.teh_hash_password(pw, v_salt) where id = acc.id;
   return '{}'::jsonb;
 end $$;
 
 create function public.teh_toggle_account(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare me public.teh_accounts; acc public.teh_accounts; active boolean; n integer;
+declare me public.teh_accounts; acc public.teh_accounts; v_active boolean; n integer;
 begin
   me := public.teh_require_admin(p->>'token');
   select * into acc from public.teh_accounts where id = public.teh_clean(p->>'id', 20);
   if not found then perform public.teh_fail('계정을 찾을 수 없습니다.', 'NOT_FOUND'); end if;
-  active := ((p->'active') = 'true'::jsonb);
-  if acc.id = me.id and not active then perform public.teh_fail('본인 계정은 사용 중지할 수 없습니다.', 'VALID'); end if;
-  select count(*) into n from public.teh_accounts where role = '관리자' and active;
-  if acc.role = '관리자' and acc.active and not active and n <= 1 then
+  v_active := ((p->'active') = 'true'::jsonb);
+  if acc.id = me.id and not v_active then perform public.teh_fail('본인 계정은 사용 중지할 수 없습니다.', 'VALID'); end if;
+  select count(*) into n from public.teh_accounts a where a.role = '관리자' and a.active;
+  if acc.role = '관리자' and acc.active and not v_active and n <= 1 then
     perform public.teh_fail('마지막 관리자 계정은 사용 중지할 수 없습니다.', 'VALID');
   end if;
-  update public.teh_accounts set active = active where id = acc.id returning * into acc;
+  update public.teh_accounts set active = v_active where id = acc.id returning * into acc;
   return jsonb_build_object('account', public.teh_account_json(acc));
 end $$;
 
 create function public.teh_change_password(p jsonb) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare acc public.teh_accounts; pw text; salt text;
+declare acc public.teh_accounts; pw text; v_salt text;
 begin
   acc := public.teh_authorize(p->>'token');
   if acc.hash <> public.teh_hash_password(coalesce(p->>'currentPassword', ''), acc.salt) then
@@ -1124,8 +1124,8 @@ begin
   end if;
   pw := coalesce(p->>'newPassword', '');
   if length(pw) < 6 then perform public.teh_fail('새 비밀번호는 6자 이상으로 정해 주세요.', 'VALID'); end if;
-  salt := public.teh_new_salt();
-  update public.teh_accounts set salt = salt, hash = public.teh_hash_password(pw, salt) where id = acc.id;
+  v_salt := public.teh_new_salt();
+  update public.teh_accounts set salt = v_salt, hash = public.teh_hash_password(pw, v_salt) where id = acc.id;
   return '{}'::jsonb;
 end $$;
 

@@ -170,9 +170,13 @@
       try { data = JSON.parse(txt); } catch (e1) { data = null; }
       if (!data || typeof data !== 'object') throw new Error('서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
       if (data.ok === true) {
-        var inner = (data.data && typeof data.data === 'object') ? data.data : {};
         var merged = { ok: true };
-        Object.keys(inner).forEach(function (k) { merged[k] = inner[k]; });
+        Object.keys(data).forEach(function (k) {
+          if (k !== 'data' && k !== 'ok') merged[k] = data[k];
+        });
+        if (data.data && typeof data.data === 'object') {
+          Object.keys(data.data).forEach(function (k) { merged[k] = data.data[k]; });
+        }
         return merged;
       }
       return { ok: false, code: data.code, message: data.message || data.error || '요청을 처리하지 못했습니다.' };

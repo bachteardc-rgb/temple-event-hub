@@ -65,7 +65,7 @@ var LOCKED_ACTIONS_ = ['submitApplication', 'submitWaitlist', 'login', 'logout',
 
 var SS_CACHE_ = null;
 function getSS_() {
-  if (!SS_CACHE_) SS_CACHE_ = SpreadsheetApp.getActiveSpreadsheet(); // (참고) 독립 프로젝트: SpreadsheetApp.openById('시트ID') 로 교체
+  if (!SS_CACHE_) SS_CACHE_ = SpreadsheetApp.openById('1UZBZ_TC4nP6SXNrgogJ8EB36WXBmwzxyxNNAPsPfcCo'); // 독립 프로젝트: 시트 ID로 연결 (사찰행사_신청관리)
   return SS_CACHE_;
 }
 

@@ -568,7 +568,62 @@ var API_HANDLERS_ = {
     var token = createSession_(acc.id);
     acc.lastLogin = nowStamp_();
     updateRowByNumber_('accounts', acc.__row, acc);
-    return { token: token, user: { id: acc.id, name: acc.name, role: acc.role } };
+    var out = { token: token, user: { id: acc.id, name: acc.name, role: acc.role } };
+    if (p.includeAll) {
+      var events = readRows_('events');
+      var apps = readRows_('apps');
+      var waits = readRows_('waitlist');
+      var list = sortEvents_(events).map(function (ev) { return eventWithCounts_(ev, apps, waits); });
+      var archives = [];
+      getSS_().getSheets().forEach(function (sh) {
+        var nm = sh.getName();
+        if (nm.indexOf('보관_') !== 0) return;
+        var last = sh.getLastRow();
+        if (last < 2) return;
+        var vals = sh.getRange(2, 1, last - 1, ARCHIVE_HEADERS_.length).getValues();
+        var appCount = 0, detailCount = 0, waitCount = 0, at = '', eventId = '', eventTitle = '';
+        vals.forEach(function (r) {
+          if (!r[0]) return;
+          if (!at || String(r[0]) > at) at = String(r[0]);
+          if (!eventId) { eventId = String(r[1] || ''); eventTitle = String(r[2] || ''); }
+          var gubun = String(r[3] || '');
+          if (gubun === '신청') {
+            appCount += 1;
+            var parsed = parseJson_(r[12]);
+            if (parsed && parsed.details) detailCount += parsed.details.length;
+          } else if (gubun === '대기') {
+            waitCount += 1;
+          }
+        });
+        archives.push({ sheetName: nm, at: at, eventId: eventId, eventTitle: eventTitle, applications: appCount, details: detailCount, waitlist: waitCount });
+      });
+      out.adminData = {
+        user: out.user,
+        events: list,
+        settings: readSettings_(),
+        archives: archives,
+        sheetUrl: getSS_().getUrl(),
+        mode: 'live'
+      };
+      var wantId = cleanStr_(p.eventId, 40);
+      var ev = wantId ? events.filter(function (e) { return e.id === wantId; })[0] : null;
+      if (!ev) {
+        var active = sortEvents_(events).filter(function (e) { return e.status !== 'archived'; })[0];
+        ev = active || sortEvents_(events)[0] || null;
+      }
+      if (ev) {
+        var isAdmin = acc.role === '관리자';
+        var evApps = apps.filter(function (a) { return a.eventId === ev.id; }).map(stripRow_);
+        var evDetails = readRows_('details').filter(function (d) { return d.eventId === ev.id; }).map(function (d) {
+          var o = stripRow_(d);
+          if (!isAdmin) delete o.rrn;
+          return o;
+        });
+        var evWaits = waits.filter(function (w) { return w.eventId === ev.id; }).map(stripRow_);
+        out.eventData = { event: eventWithCounts_(ev, apps, waits), applications: evApps, details: evDetails, waitlist: evWaits, archived: ev.status === 'archived' };
+      }
+    }
+    return out;
   },
 
   logout: function (p) {

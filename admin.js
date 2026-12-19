@@ -104,6 +104,10 @@
       resumeSession();
     } else {
       openLogin();
+      // 로그인 입력하는 동안 서버를 미리 깨워 첫 응답 시간을 줄인다.
+      if (TEH.hasServer()) {
+        try { fetch(TEH.gasUrl(), { method: 'GET', mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) { /* 무시 */ }
+      }
     }
   }
 
@@ -173,18 +177,40 @@
     }
     var btn = el('loginSubmitBtn');
     btn.disabled = true;
-    btn.textContent = '확인 중...';
-    callApi('login', { id: id, password: pw }).then(function (res) {
-      btn.disabled = false;
-      btn.textContent = '로그인';
+    btn.textContent = '로그인 중...';
+    var wantEvent = new URLSearchParams(location.search).get('event') || '';
+    callApi('login', { id: id, password: pw, includeAll: true, eventId: wantEvent }).then(function (res) {
       if (res && res.ok) {
         setStoredToken(res.token);
         state.user = res.user;
         state.tab = 'stats';
         state.eventId = null;
         state.accounts = null;
-        return bootWithSession();
+        if (res.adminData) {
+          applyAdminData(res.adminData);
+          if (res.eventData && res.eventData.event && res.eventData.event.id === state.eventId) {
+            state.eventData = res.eventData;
+            renderEventSelect();
+            showStaff();
+            btn.disabled = false;
+            btn.textContent = '로그인';
+            return;
+          }
+          btn.textContent = '불러오는 중...';
+          return refreshEventData().then(function () {
+            btn.disabled = false;
+            btn.textContent = '로그인';
+            showStaff();
+          });
+        }
+        btn.textContent = '불러오는 중...';
+        return bootWithSession().then(function () {
+          btn.disabled = false;
+          btn.textContent = '로그인';
+        });
       }
+      btn.disabled = false;
+      btn.textContent = '로그인';
       alertEl.hidden = false;
       alertEl.textContent = (res && res.message) || '로그인하지 못했습니다.';
     }).catch(function () {

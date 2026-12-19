@@ -211,18 +211,26 @@
     return { root: m, title: $('#modalTitle', m), body: $('#modalBody', m), actions: $('#modalActions', m) };
   }
 
+  var modalOnClose = null;
+
   function closeModal() {
     var m = modalEls();
     if (!m) return;
     m.root.hidden = true;
     m.body.innerHTML = '';
     m.actions.innerHTML = '';
+    var fn = modalOnClose;
+    modalOnClose = null;
+    if (fn) {
+      try { fn(); } catch (e) { /* 무시 */ }
+    }
   }
 
   function openModal(opts) {
     var m = modalEls();
     if (!m) return;
     opts = opts || {};
+    modalOnClose = (typeof opts.onClose === 'function') ? opts.onClose : null;
     m.title.textContent = opts.title || '';
     m.body.innerHTML = opts.body || '';
     m.actions.innerHTML = '';

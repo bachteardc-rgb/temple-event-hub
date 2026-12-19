@@ -83,7 +83,23 @@
     document.title = temple + ' 행사 신청';
   }
 
+  function setTopNav(which) {
+    var listBtn = el('navListBtn');
+    var lookupBtn = el('lookupOpenBtn');
+    var isLookup = (which === 'lookup');
+    if (listBtn) {
+      listBtn.classList.toggle('navbtn--solid', !isLookup);
+      if (!isLookup) listBtn.setAttribute('aria-current', 'page');
+      else listBtn.removeAttribute('aria-current');
+    }
+    if (lookupBtn) {
+      lookupBtn.classList.toggle('navbtn--solid', isLookup);
+      lookupBtn.setAttribute('aria-pressed', isLookup ? 'true' : 'false');
+    }
+  }
+
   function bindStaticEvents() {
+    setTopNav('list');
     var lookupBtn = el('lookupOpenBtn');
     if (lookupBtn) lookupBtn.addEventListener('click', function () { openLookup(); });
 
@@ -146,6 +162,7 @@
 
   function showList(push) {
     state.event = null;
+    setTopNav('list');
     hide(el('detailView'));
     show(el('listView'));
     if (push) history.pushState({}, '', '/');
@@ -987,7 +1004,9 @@
       title: '내 신청 조회',
       body: body,
       actions: [{ label: '닫기', cls: 'btn--ghost', onClick: closeModal }],
+      onClose: function () { setTopNav('list'); },
       onOpen: function (root) {
+        setTopNav('lookup');
         var form = $('#lookupForm', root);
         if (form) form.addEventListener('submit', function (e) {
           e.preventDefault();

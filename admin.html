@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사찰 행사 신청·관리</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<!-- ================= 관리자·직원 상단 바 ================= -->
+<header class="admin-top" id="adminTop" hidden>
+  <div class="wrap">
+    <div class="admin-top__row">
+      <div class="brand">
+        <span class="brand__mark" id="admTemple">○○사찰</span>
+        <span class="brand__sub">사찰 행사 신청·관리</span>
+      </div>
+      <label class="event-picker" for="eventSelect">
+        <span class="eyebrow eyebrow--muted">EVENT</span>
+        <select id="eventSelect" class="select" aria-label="관리할 행사 고르기"></select>
+      </label>
+      <div class="user-box">
+        <span class="user-chip"><span id="stUserName">-</span><span class="pill pill--upcoming" id="stUserRole">직원</span></span>
+        <button type="button" class="btn btn--ghost btn--sm" id="refreshBtn">새로고침</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="pwBtn">비밀번호 변경</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap admin-main" id="adminMain">
+
+  <!-- ================= 로그인 화면 ================= -->
+  <section id="loginView" hidden>
+    <div class="login-wrap">
+      <p class="eyebrow">STAFF ONLY</p>
+      <h1 class="login-title">관리자·직원 <em>로그인</em></h1>
+      <p class="lead">행사 신청 관리 화면입니다. 관리자와 직원 계정으로 들어올 수 있습니다.</p>
+      <form id="loginForm" class="login-card" novalidate>
+        <div class="field">
+          <label for="loginId">아이디</label>
+          <input class="input" id="loginId" autocomplete="username" placeholder="예: admin, 직원1">
+        </div>
+        <div class="field">
+          <label for="loginPw">비밀번호</label>
+          <input class="input" id="loginPw" type="password" autocomplete="current-password">
+        </div>
+        <div class="alert alert--rose" id="loginAlert" role="alert" hidden></div>
+        <button type="submit" class="btn btn--lg btn--block" id="loginSubmitBtn">로그인</button>
+        <p class="field-hint" id="loginHint"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= 관리 화면 ================= -->
+  <section id="staffView" hidden>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="관리 화면 탭"></nav>
+    <div id="tabContent" role="tabpanel" tabindex="-1"></div>
+  </section>
+</main>
+
+<!-- 공용 모달 -->
+<div class="modal-backdrop" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="modalBox">
+    <h2 class="modal__title" id="modalTitle"></h2>
+    <div class="modal__body" id="modalBody"></div>
+    <div class="modal__actions" id="modalActions"></div>
+  </div>
+</div>
+
+<!-- 보고서 미리보기 모달 -->
+<div class="modal-backdrop" id="reportModal" hidden role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+  <div class="modal modal--wide">
+    <div class="report-modal__head">
+      <h2 class="modal__title" id="reportModalTitle">보고서 미리보기</h2>
+      <span class="field-hint">브라우저 인쇄 창에서 "PDF로 저장"을 고르시면 PDF 파일로 받으실 수 있습니다.</span>
+    </div>
+    <div id="reportPreview" class="report-preview"></div>
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="reportCloseBtn">닫기</button>
+      <button type="button" class="btn" id="reportPrintBtn">PDF로 저장 · 인쇄</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea" aria-hidden="true"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="demo-store.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

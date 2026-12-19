@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사찰 행사 신청</title>
+<meta name="description" content="사찰에서 마련한 법회와 불교학교, 템플스테이, 기도 접수, 성지순례 일정을 확인하고 신청하는 페이지입니다.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="brand" href="/" id="brandLink">
+      <span class="brand__mark" id="brandMark">○○사찰</span>
+      <span class="brand__sub">행사 신청 안내</span>
+    </a>
+    <nav class="topbar__nav" aria-label="행사 신청 메뉴">
+      <a class="navbtn" href="/" id="navListBtn">행사 목록</a>
+      <button type="button" class="navbtn navbtn--solid" id="lookupOpenBtn">내 신청 조회</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 행사 목록 모드 ================= -->
+  <section id="listView" hidden>
+    <div class="list-hero">
+      <span class="list-hero__orb" aria-hidden="true"></span>
+      <div class="wrap list-hero__inner">
+        <p class="eyebrow">TEMPLE EVENTS · <span id="heroTemple">○○사찰</span></p>
+        <h1 class="list-hero__title">함께하는 자리,<br><em>마음 담아 신청하세요.</em></h1>
+        <p class="lead" id="listIntro"></p>
+      </div>
+    </div>
+    <div class="wrap list-body">
+      <div class="list-bar">
+        <div class="chips" id="statusChips" role="group" aria-label="행사 상태 고르기"></div>
+        <p class="result-count" id="listCount"></p>
+      </div>
+      <div class="event-grid" id="eventGrid"></div>
+      <div class="empty" id="listEmpty" hidden>지금 표시할 행사가 없습니다.</div>
+    </div>
+  </section>
+
+  <!-- ================= 행사 상세·신청 모드 ================= -->
+  <section id="detailView" hidden></section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <span class="footer__wordmark" id="footTemple">○○사찰</span>
+        <p class="footer__desc">행사 안내와 신청, 입금 확인까지 한곳에서 확인하실 수 있습니다. 궁금한 점은 사무실로 연락해 주세요.</p>
+      </div>
+      <div class="footer__meta">
+        <div><strong>문의</strong> <span id="footContact">사무실</span></div>
+        <div>운영 시간 평일 오전 9시 ~ 오후 5시</div>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <span id="footCopy">사찰 행사 신청 안내</span>
+      <span id="footMode"></span>
+    </div>
+  </div>
+</footer>
+
+<!-- 확대 보기 (포스터) -->
+<div class="poster-modal" id="posterModal" hidden role="dialog" aria-modal="true" aria-label="포스터 크게 보기">
+  <button type="button" class="poster-modal__close" id="posterModalClose" aria-label="닫기">×</button>
+  <img id="posterModalImg" src="" alt="">
+</div>
+
+<!-- 공용 모달 -->
+<div class="modal-backdrop" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="modalBox">
+    <h2 class="modal__title" id="modalTitle"></h2>
+    <div class="modal__body" id="modalBody"></div>
+    <div class="modal__actions" id="modalActions"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="demo-store.js"></script>
+<script src="apply.js"></script>
+</body>
+</html>

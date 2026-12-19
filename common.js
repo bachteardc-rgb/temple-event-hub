@@ -137,11 +137,34 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 서버 연결 (연동 주소가 있으면 Apps Script /exec, 없으면 내장 체험 모드)
+  // 서버 연결
+  //   1순위 Supabase RPC (/rest/v1/rpc/teh_api)
+  //   2순위 Apps Script /exec  (TEH_SUPABASE_* 가 비어 있을 때)
+  //   둘 다 없으면 내장 체험 모드
   // ---------------------------------------------------------------------------
 
+  function supabaseUrl() { return String(window.TEH_SUPABASE_URL || '').trim().replace(/\/+$/, ''); }
+  function supabaseKey() { return String(window.TEH_SUPABASE_ANON_KEY || '').trim(); }
+  function isSupabase() { return !!(supabaseUrl() && supabaseKey()); }
   function gasUrl() { return String(window.TEH_GAS_URL || '').trim(); }
-  function hasServer() { return !!gasUrl(); }
+  function isGas() { return !isSupabase() && !!gasUrl(); }
+  function hasServer() { return isSupabase() || isGas(); }
+  function serverLabel() {
+    if (isSupabase()) return 'Supabase 연동';
+    if (isGas()) return '구글 시트 연동';
+    return '체험 모드';
+  }
+
+  function mergeResult(data) {
+    var merged = { ok: true };
+    Object.keys(data).forEach(function (k) {
+      if (k !== 'data' && k !== 'ok') merged[k] = data[k];
+    });
+    if (data.data && typeof data.data === 'object') {
+      Object.keys(data.data).forEach(function (k) { merged[k] = data.data[k]; });
+    }
+    return merged;
+  }
 
   function callApi(action, payload) {
     payload = payload || {};
@@ -157,6 +180,33 @@
         return Promise.resolve({ ok: false, message: (e && e.message) || '체험 처리 중 문제가 생겼습니다.' });
       }
     }
+
+    if (isSupabase()) {
+      var key = supabaseKey();
+      return fetch(supabaseUrl() + '/rest/v1/rpc/teh_api', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key,
+          'Authorization': 'Bearer ' + key
+        },
+        body: JSON.stringify({ p_action: action, p_payload: payload })
+      }).then(function (resp) {
+        return resp.text().then(function (txt) {
+          var data = null;
+          try { data = JSON.parse(txt); } catch (e1) { data = null; }
+          if (!data || typeof data !== 'object') {
+            if (!resp.ok) throw new Error('서버 응답이 올바르지 않습니다 (HTTP ' + resp.status + ').');
+            throw new Error('서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          }
+          if (data.ok === true) return mergeResult(data);
+          if (data.ok === false) return { ok: false, code: data.code, message: data.message || data.error || '요청을 처리하지 못했습니다.' };
+          if (!resp.ok) throw new Error(data.message || ('서버 응답이 올바르지 않습니다 (HTTP ' + resp.status + ').'));
+          return { ok: false, code: data.code, message: data.message || '요청을 처리하지 못했습니다.' };
+        });
+      });
+    }
+
     return fetch(gasUrl(), {
       method: 'POST',
       redirect: 'follow',
@@ -169,16 +219,7 @@
       var data = null;
       try { data = JSON.parse(txt); } catch (e1) { data = null; }
       if (!data || typeof data !== 'object') throw new Error('서버 응답을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      if (data.ok === true) {
-        var merged = { ok: true };
-        Object.keys(data).forEach(function (k) {
-          if (k !== 'data' && k !== 'ok') merged[k] = data[k];
-        });
-        if (data.data && typeof data.data === 'object') {
-          Object.keys(data.data).forEach(function (k) { merged[k] = data.data[k]; });
-        }
-        return merged;
-      }
+      if (data.ok === true) return mergeResult(data);
       return { ok: false, code: data.code, message: data.message || data.error || '요청을 처리하지 못했습니다.' };
     });
   }
@@ -327,7 +368,8 @@
     typeLabel: typeLabel, feeLabel: feeLabel, statusLabel: statusLabel, statusClass: statusClass,
     payClass: payClass, attClass: attClass, attLabel: attLabel, parseTiers: parseTiers,
     feeMainText: feeMainText, boardingList: boardingList,
-    gasUrl: gasUrl, hasServer: hasServer, callApi: callApi,
+    supabaseUrl: supabaseUrl, supabaseKey: supabaseKey, isSupabase: isSupabase,
+    gasUrl: gasUrl, isGas: isGas, hasServer: hasServer, serverLabel: serverLabel, callApi: callApi,
     toast: toast, openModal: openModal, closeModal: closeModal, infoDialog: infoDialog, confirmDialog: confirmDialog,
     copyText: copyText, downloadFile: downloadFile
   };

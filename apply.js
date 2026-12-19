@@ -79,7 +79,7 @@
     setText('footCopy', temple + ' 행사 신청 안내');
     setText('listIntro', s.listIntro || '사찰에서 마련한 행사 일정을 확인하고 신청하실 수 있습니다.');
     var mode = el('footMode');
-    if (mode) mode.textContent = hasServer() ? '구글 시트 연동' : '체험 모드 · 예시 자료로 동작하며 이 브라우저에만 저장됩니다.';
+    if (mode) mode.textContent = TEH.isSupabase() ? 'Supabase 연동' : hasServer() ? '구글 시트 연동' : '체험 모드 · 예시 자료로 동작하며 이 브라우저에만 저장됩니다.';
     document.title = temple + ' 행사 신청';
   }
 

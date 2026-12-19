@@ -104,8 +104,8 @@
       resumeSession();
     } else {
       openLogin();
-      // 로그인 입력하는 동안 서버를 미리 깨워 첫 응답 시간을 줄인다.
-      if (TEH.hasServer()) {
+      // 로그인 입력하는 동안 서버를 미리 깨워 첫 응답 시간을 줄인다. (Apps Script 전용 · Supabase는 깨울 필요 없음)
+      if (TEH.isGas()) {
         try { fetch(TEH.gasUrl(), { method: 'GET', mode: 'no-cors', cache: 'no-store' }).catch(function () {}); } catch (e) { /* 무시 */ }
       }
     }
@@ -158,7 +158,9 @@
     var btn = el('loginSubmitBtn');
     btn.disabled = false;
     btn.textContent = '로그인';
-    el('loginHint').textContent = hasServer()
+    el('loginHint').textContent = TEH.isSupabase()
+      ? '계정은 관리자가 부여합니다. 초기 비밀번호와 계정 관리는 README.md · supabase/schema.sql 안내를 확인해 주세요.'
+      : hasServer()
       ? '계정은 관리자가 부여합니다. 초기 비밀번호와 계정 관리는 gas/배포_안내.md를 확인해 주세요.'
       : '체험 모드에서 동작 중입니다. admin 또는 직원1~직원10 / 비밀번호 temple1234 로 들어올 수 있습니다.';
     setTimeout(function () { try { el('loginId').focus(); } catch (e) { /* 무시 */ } }, 30);
@@ -955,7 +957,7 @@
           '<button type="button" class="btn btn--ghost" id="repHtmlBtn">HTML 저장</button>' +
           '<button type="button" class="btn btn--ghost" id="repCsvBtn">구글시트·엑셀(CSV) 저장</button>' +
           '<button type="button" class="btn btn--ghost" id="repPrintBtn">바로 인쇄</button>' +
-          '<button type="button" class="btn btn--ghost" id="repSheetBtn">구글 시트 열기</button>' +
+          '<button type="button" class="btn btn--ghost" id="repSheetBtn">' + (TEH.isSupabase() ? '데이터 보관 위치' : '구글 시트 열기') + '</button>' +
         '</div>' +
         '<p class="field-hint">"미리보기 · PDF"를 누르면 보고서를 먼저 확인한 뒤 인쇄 창에서 PDF로 저장하실 수 있습니다. "구글시트·엑셀(CSV) 저장"은 엑셀이나 구글 시트에서 바로 열 수 있는 파일을 내려받습니다.</p>' +
       '</div>' +
@@ -1101,6 +1103,10 @@
   }
 
   function openSheet() {
+    if (TEH.isSupabase()) {
+      infoDialog('데이터 보관 위치', '<p>지금은 <strong>Supabase</strong>(서울 리전 PostgreSQL)에 저장하고 있습니다.</p><p style="margin-top:8px">신청·행사·계정 자료는 모두 비공개 표(teh_*)에 들어가고 외부에는 <code>teh_api</code> 하나만 열려 있습니다. 자료를 직접 보거나 내려받으려면 관리자 화면의 보고서·CSV 저장을 쓰세요.</p>');
+      return;
+    }
     if (state.sheetUrl) {
       window.open(state.sheetUrl, '_blank', 'noopener');
       return;
@@ -1197,9 +1203,9 @@
         '<div class="poster-edit">' +
           '<div class="poster-edit__preview" id="evPosterPreview"></div>' +
           '<div class="poster-edit__fields">' +
-            '<div class="field"><label for="evPosterUrl">포스터 이미지 주소 (URL)</label><input class="input" id="evPosterUrl" maxlength="3000" value="' + (/^https?:/i.test(state.editorPoster) ? esc(state.editorPoster) : '') + '" placeholder="https://... 또는 아래에서 이미지 파일을 골라 주세요"><p class="field-hint">주소를 직접 넣거나, 파일을 골라 구글 드라이브에 올리면 주소가 자동으로 들어갑니다.</p></div>' +
+            '<div class="field"><label for="evPosterUrl">포스터 이미지 주소 (URL)</label><input class="input" id="evPosterUrl" maxlength="3000" value="' + (/^https?:/i.test(state.editorPoster) ? esc(state.editorPoster) : '') + '" placeholder="https://... 또는 아래에서 이미지 파일을 골라 주세요"><p class="field-hint">주소를 직접 넣거나, 아래에서 이미지 파일을 골라 주세요. (파일은 자동으로 압축되어 저장됩니다)</p></div>' +
             '<div class="file-row"><input type="file" class="file-input" id="evPosterFile" accept="image/*" aria-label="포스터 이미지 파일 고르기"><button type="button" class="btn btn--ghost btn--sm" id="posterClearBtn">포스터 비우기</button></div>' +
-            '<p class="field-hint" id="evPosterStatus">파일을 고르면 구글 드라이브의 "사찰행사_포스터" 폴더에 자동 저장되고 공개 주소가 입력됩니다. (체험 모드에서는 이 브라우저에 저장) 파일을 고른 뒤 아래 "행사 저장"을 눌러야 반영됩니다.</p>' +
+            '<p class="field-hint" id="evPosterStatus">파일을 고르면 포스터가 알맞게 압축되어 저장 준비됩니다. 파일을 고른 뒤 아래 "행사 저장"을 눌러야 반영됩니다.</p>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1429,7 +1435,7 @@
     var archives = state.archives || [];
 
     var archiveList = archives.length
-      ? '<div class="table-wrap"><table class="tbl tbl--mini"><thead><tr><th>보관 시트</th><th>보관일시</th><th>행사</th><th class="num">신청</th><th class="num">세부명단</th><th class="num">대기자</th></tr></thead><tbody>' +
+      ? '<div class="table-wrap"><table class="tbl tbl--mini"><thead><tr><th>보관함</th><th>보관일시</th><th>행사</th><th class="num">신청</th><th class="num">세부명단</th><th class="num">대기자</th></tr></thead><tbody>' +
         archives.map(function (a) {
           return '<tr><td>' + esc(a.sheetName) + '</td><td class="nowrap">' + esc(a.at) + '</td><td>' + esc(a.eventTitle) + ' <span class="sub">' + esc(a.eventId) + '</span></td><td class="num">' + comma(a.applications) + '건</td><td class="num">' + comma(a.details) + '행</td><td class="num">' + comma(a.waitlist) + '건</td></tr>';
         }).join('') + '</tbody></table></div>'
@@ -1437,7 +1443,7 @@
 
     host.innerHTML = '<div class="tab-head">' +
         '<div class="tab-head__title"><p class="eyebrow">PRIVACY &amp; ARCHIVE</p><h2 class="tab-title">개인정보 · <em>보관 관리</em></h2>' +
-        '<p class="tab-desc">관리자만 쓰는 화면입니다. 행사가 끝나면 보험용 주민등록번호를 파기하고, 자료를 보관_연도 시트로 옮겨 현재 시트를 가볍게 유지합니다.</p></div>' +
+        '<p class="tab-desc">관리자만 쓰는 화면입니다. 행사가 끝나면 보험용 주민등록번호를 파기하고, 자료를 보관_연도 보관함으로 옮겨 현재 자료를 가볍게 유지합니다.</p></div>' +
       '</div>' +
       '<div class="privacy-grid">' +
         '<section class="form-section">' +
@@ -1452,10 +1458,10 @@
         '</section>' +
         '<section class="form-section">' +
           '<h3 class="form-section__title"><span class="form-section__eyebrow">02</span> 종료 행사 보관 이동</h3>' +
-          '<p class="field-hint">이 행사의 신청·세부명단·대기자 자료를 "보관_' + esc(year) + '" 시트로 옮기고 행사 상태를 종료·보관으로 바꿉니다. 현재 시트에서는 지워지지만 보관 시트에서는 다시 확인할 수 있습니다.</p>' +
+          '<p class="field-hint">이 행사의 신청·세부명단·대기자 자료를 "보관_' + esc(year) + '" 보관함으로 옮기고 행사 상태를 종료·보관으로 바꿉니다. 지금 목록에서는 지워지지만 보관 현황에서 다시 확인할 수 있습니다.</p>' +
           '<dl class="info-list">' +
             '<div class="info-row"><dt>옮길 자료</dt><dd>신청 ' + comma((d.applications || []).length) + '건 · 세부명단 ' + comma((d.details || []).length) + '행 · 대기자 ' + comma((d.waitlist || []).length) + '건</dd></div>' +
-            '<div class="info-row"><dt>보관 시트</dt><dd>' + esc('보관_' + year) + '</dd></div>' +
+            '<div class="info-row"><dt>보관함</dt><dd>' + esc('보관_' + year) + '</dd></div>' +
           '</dl>' +
           '<div class="form-actions" style="justify-content:flex-start"><button type="button" class="btn" id="archiveEventBtn"' + (hasRows ? '' : ' disabled') + '>보관_' + esc(year) + '로 이동</button></div>' +
         '</section>' +
@@ -1463,7 +1469,7 @@
       '<section class="form-section" style="margin-top:16px">' +
         '<h3 class="form-section__title"><span class="form-section__eyebrow">03</span> 보관 현황</h3>' + archiveList +
       '</section>' +
-      '<div class="alert">개인정보 보호 안내 — 행사보험 가입용 주민등록번호는 행사 종료 후 지체 없이 파기하고, 파기한 뒤에는 보고서에도 주민등록번호가 나오지 않습니다. 신청 자료는 행사 종료 및 정산이 끝난 뒤 보관 시트로 옮겨 보관해 주세요.</div>';
+      '<div class="alert">개인정보 보호 안내 — 행사보험 가입용 주민등록번호는 행사 종료 후 지체 없이 파기하고, 파기한 뒤에는 보고서에도 주민등록번호가 나오지 않습니다. 신청 자료는 행사 종료 및 정산이 끝난 뒤 보관함으로 옮겨 보관해 주세요.</div>';
   }
 
   function startPurgeRrn() {
@@ -1512,10 +1518,10 @@
     var d = state.eventData;
     var ev = d.event;
     var year = nowStamp().slice(0, 4);
-    confirmDialog('종료 행사 보관 이동', '이 행사의 신청 ' + (d.applications || []).length + '건, 세부명단 ' + (d.details || []).length + '행, 대기자 ' + (d.waitlist || []).length + '건을 "보관_' + year + '" 시트로 옮기고 행사 상태를 종료·보관으로 바꿉니다. 현재 시트에서는 지워지지만 보관 시트에서 다시 확인할 수 있습니다. 계속할까요?', '보관_' + year + '로 이동', function () {
+    confirmDialog('종료 행사 보관 이동', '이 행사의 신청 ' + (d.applications || []).length + '건, 세부명단 ' + (d.details || []).length + '행, 대기자 ' + (d.waitlist || []).length + '건을 "보관_' + year + '" 보관함으로 옮기고 행사 상태를 종료·보관으로 바꿉니다. 지금 목록에서는 지워지지만 보관 현황에서 다시 확인할 수 있습니다. 계속할까요?', '보관_' + year + '로 이동', function () {
       callApi('archiveEvent', { token: state.token, eventId: ev.id }).then(function (res) {
         if (!res || !res.ok) return errToast(res);
-        toast(res.sheetName + ' 시트로 신청 ' + res.applications + '건을 옮겼습니다.');
+        toast(res.sheetName + ' 보관함으로 신청 ' + res.applications + '건을 옮겼습니다.');
         reloadAll().then(function (ok) { if (ok) renderTab(); });
       }).catch(netErr);
     });
@@ -1678,10 +1684,14 @@
       '<div class="form-section">' +
         '<h3 class="form-section__title"><span class="form-section__eyebrow">CONNECTION</span> 연결 상태</h3>' +
         '<dl class="info-list">' +
-          '<div class="info-row"><dt>동작 모드</dt><dd>' + (hasServer() ? '구글 시트(Apps Script) 연동 중' : '체험 모드 — 이 브라우저에만 저장됩니다') + '</dd></div>' +
-          '<div class="info-row"><dt>구글 시트</dt><dd>' + (state.sheetUrl ? '<button type="button" class="link-btn" id="openSheetBtn2">구글 시트 열기</button>' : '연결된 시트가 없습니다.') + '</dd></div>' +
+          '<div class="info-row"><dt>동작 모드</dt><dd>' + (TEH.isSupabase() ? 'Supabase 연동 중 (PostgreSQL · 서울 리전)' : hasServer() ? '구글 시트(Apps Script) 연동 중' : '체험 모드 — 이 브라우저에만 저장됩니다') + '</dd></div>' +
+          (TEH.isSupabase()
+            ? '<div class="info-row"><dt>Supabase 프로젝트</dt><dd><code>' + esc(TEH.supabaseUrl().replace(/^https?:\/\//, '')) + '</code></dd></div>'
+            : '<div class="info-row"><dt>구글 시트</dt><dd>' + (state.sheetUrl ? '<button type="button" class="link-btn" id="openSheetBtn2">구글 시트 열기</button>' : '연결된 시트가 없습니다.') + '</dd></div>') +
         '</dl>' +
-        '<p class="field-hint">실제 운영은 config.js의 window.TEH_GAS_URL에 Apps Script 웹 앱 주소(/exec)를 넣으면 바로 구글 시트로 저장됩니다. 자세한 순서는 gas/배포_안내.md를 참고해 주세요.</p>' +
+        (TEH.isSupabase()
+          ? '<p class="field-hint">운영 자료는 Supabase 프로젝트의 표(teh_*)에 저장되고, 외부에는 <code>teh_api</code> RPC 하나만 열려 있습니다. 비밀 키는 config.js에 넣지 말고 Supabase 대시보드에서만 관리하세요.</p>'
+          : '<p class="field-hint">실제 운영은 config.js의 window.TEH_SUPABASE_URL · window.TEH_SUPABASE_ANON_KEY(권장) 또는 window.TEH_GAS_URL에 Apps Script 웹 앱 주소(/exec)를 넣으면 저장됩니다. 자세한 순서는 README.md · gas/배포_안내.md를 참고해 주세요.</p>') +
         (!hasServer() ? '<div class="form-actions" style="justify-content:flex-start"><button type="button" class="btn btn--ghost btn--sm" id="demoResetBtn">체험 자료 처음 상태로 되돌리기</button></div>' : '') +
       '</div>';
   }

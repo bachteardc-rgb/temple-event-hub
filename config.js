@@ -10,4 +10,4 @@
 //      아래 따옴표 안에 붙여 넣고 저장합니다.
 //   3. 주소를 넣으면 신청·입금 확인·통계·계정 관리가 구글 시트와 바로 연동됩니다.
 
-window.TEH_GAS_URL = '';
+window.TEH_GAS_URL = 'https://script.google.com/macros/s/AKfycbx-vTtpPZN6kl8xYXIoV6SttkoKCH-ELFCvUTi4iNEahydMqOuWhgGR9FnOYV0COvgJ/exec';

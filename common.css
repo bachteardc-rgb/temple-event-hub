@@ -587,6 +587,13 @@ select.input { appearance: none; -webkit-appearance: none; background-image: non
   color: var(--muted);
 }
 
+.footer__hwaeom { margin-top: 12px; font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted); }
+.footer__hwaeom a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.footer__hwaeom a:hover { color: var(--rose); }
+.admin-foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line-soft); font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted); text-align: center; }
+.admin-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.admin-foot a:hover { color: var(--rose); }
+
 /* -------------------------------------------------------------- 모달·토스트 */
 
 .modal-backdrop {
